@@ -113,13 +113,21 @@ export default function BasvuruPage() {
 
   function validate(): string | null {
     const d = draft;
+    // Türkiye applicants: Kimlik No is required, Pasaport No optional.
+    // Every other nationality: Pasaport No is required.
+    const isTurkey = d.country === 'Türkiye';
     const req: [keyof ScholarshipFormDraft, string][] = [
-      ['fullName', 'Ad Soyad'], ['passportNo', 'Pasaport No'],
+      ['fullName', 'Ad Soyad'],
       ['email', 'E-posta'], ['phone', 'Telefon'], ['country', 'Ülke'],
       ['university', 'Üniversite'], ['faculty', 'Fakülte'], ['department', 'Bölüm'],
       ['classYear', 'Sınıf'], ['primarySchool', 'İlkokul'], ['middleSchool', 'Ortaokul'], ['highSchool', 'Lise'],
     ];
     for (const [k, label] of req) if (!String(d[k] ?? '').trim()) return `${label} alanı zorunludur.`;
+    if (isTurkey) {
+      if (!d.nationalId.trim()) return 'Türkiye vatandaşları için Kimlik No alanı zorunludur.';
+    } else if (!d.passportNo.trim()) {
+      return 'Pasaport No alanı zorunludur.';
+    }
     if (!d.noTrAddress && !d.trAddress.trim()) return 'Türkiye Adresi alanı zorunludur. Henüz adresiniz yoksa ilgili kutucuğu işaretleyiniz.';
     if (d.repeatedClass === null) return 'Sınıf tekrarı sorusunu yanıtlayın.';
     if (d.fatherAlive === null) return 'Baba durumu sorusunu yanıtlayın.';
@@ -127,7 +135,7 @@ export default function BasvuruPage() {
     if (d.fatherAlive && (!d.fatherJob.trim() || !d.fatherAge.trim())) return 'Baba meslek ve yaş bilgisini girin.';
     if (d.motherAlive && (!d.motherJob.trim() || !d.motherAge.trim())) return 'Anne meslek ve yaş bilgisini girin.';
     if (!d.familyResidence) return 'Aile ikamet durumunu seçin.';
-    if (!isValidPassport(d.passportNo)) return 'Pasaport numarası 6–9 karakter olmalı ve yalnızca harf/rakam içermelidir.';
+    if (d.passportNo.trim() && !isValidPassport(d.passportNo)) return 'Pasaport numarası 6–9 karakter olmalı ve yalnızca harf/rakam içermelidir.';
     if (d.nationalId.trim() && !isValidNationalId(d.nationalId)) return 'Lütfen 11 haneli geçerli bir kimlik numarası giriniz veya alanı boş bırakınız.';
     if (!isValidEmail(d.email)) return 'Lütfen geçerli bir e-posta adresi giriniz.';
     if (!d.noBankAccount) {
@@ -532,8 +540,12 @@ function FormView({
       <Section title="Kişisel Bilgiler">
         <Field label="Ad Soyad"><input className="input" value={draft.fullName} onChange={(e) => set('fullName', e.target.value)} /></Field>
         <div className="grid sm:grid-cols-2 gap-4">
-          <Field label="Pasaport No"><input className="input" value={draft.passportNo} onChange={(e) => set('passportNo', sanitizePassport(e.target.value))} placeholder="U1234567" /></Field>
-          <Field label="Kimlik No (isteğe bağlı)" hint="TC / yabancı kimlik numaranız varsa giriniz."><input className="input" inputMode="numeric" value={draft.nationalId} onChange={(e) => set('nationalId', sanitizeNationalId(e.target.value))} placeholder="11 haneli" /></Field>
+          <Field label={draft.country === 'Türkiye' ? 'Pasaport No (isteğe bağlı)' : 'Pasaport No'}
+            hint={draft.country === 'Türkiye' ? 'Türkiye vatandaşları için zorunlu değildir.' : undefined}>
+            <input className="input" value={draft.passportNo} onChange={(e) => set('passportNo', sanitizePassport(e.target.value))} placeholder="U1234567" /></Field>
+          <Field label={draft.country === 'Türkiye' ? 'Kimlik No' : 'Kimlik No (isteğe bağlı)'}
+            hint={draft.country === 'Türkiye' ? 'TC kimlik numaranızı giriniz.' : 'TC / yabancı kimlik numaranız varsa giriniz.'}>
+            <input className="input" inputMode="numeric" value={draft.nationalId} onChange={(e) => set('nationalId', sanitizeNationalId(e.target.value))} placeholder="11 haneli" /></Field>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
           <Field label="E-posta"><input className="input" type="email" value={draft.email} onChange={(e) => set('email', e.target.value)} /></Field>
